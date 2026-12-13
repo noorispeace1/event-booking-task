@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cookspace Events — Seat Booking</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">CS</div>
+          <div>
+            <div class="brand-name">Cookspace Events</div>
+            <div class="brand-sub">Seat Reservation &amp; Async Ticket Desk</div>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div id="health-pill" class="health-pill" title="GET /health latency">
+            <span class="dot"></span>
+            <span id="health-text">Checking API…</span>
+          </div>
+          <button id="refresh-btn" class="btn btn-ghost" type="button">
+            Refresh
+          </button>
+        </div>
+      </header>
+
+      <main class="container">
+        <!-- Event Hero & Seat Availability -->
+        <section class="card hero-card">
+          <div class="hero-header">
+            <div>
+              <div class="eyebrow">
+                <span class="badge badge-neutral" id="event-id-badge">Event #1</span>
+                <span class="event-date" id="event-date">Loading schedule…</span>
+              </div>
+              <h1 id="event-title">Loading event…</h1>
+            </div>
+
+            <div class="seat-summary">
+              <div class="seat-fraction">
+                <span id="seats-remaining">-</span>
+                <span class="seat-fraction-sep">/</span>
+                <span id="seats-capacity">-</span>
+              </div>
+              <div class="seat-summary-label">Seats Available</div>
+            </div>
+          </div>
+
+          <div class="progress-track" aria-label="Seat occupancy">
+            <div id="seat-progress-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <div class="seat-grid-section">
+            <div class="section-label-row">
+              <span class="section-label">Live Seat Map</span>
+              <div class="legend">
+                <span class="legend-item"><i class="swatch swatch-open"></i>Available</span>
+                <span class="legend-item"><i class="swatch swatch-pending"></i>Generating Ticket</span>
+                <span class="legend-item"><i class="swatch swatch-confirmed"></i>Confirmed</span>
+              </div>
+            </div>
+            <div id="seat-grid" class="seat-grid"></div>
+          </div>
+        </section>
+
+        <!-- Main Two-Column Grid -->
+        <div class="grid-two">
+          <!-- Left: Book a Seat + Check Booking + Concurrency Simulator -->
+          <div class="stack">
+            <section class="card">
+              <div class="card-header">
+                <h2>Book a Seat</h2>
+                <span class="endpoint-tag">POST /events/:id/book</span>
+              </div>
+              <p class="card-desc">
+                Seats are reserved atomically. Your ticket code is rendered asynchronously in the background worker.
+              </p>
+
+              <form id="book-form" class="form" novalidate>
+                <div class="field">
+                  <label for="name-input">Full Name</label>
+                  <input
+                    id="name-input"
+                    name="name"
+                    type="text"
+                    placeholder="Rafi Ahmed"
+                    required
+                    autocomplete="name"
+                  />
+                </div>
+
+                <div class="field">
+                  <label for="email-input">Email Address</label>
+                  <input
+                    id="email-input"
+                    name="email"
+                    type="email"
+                    placeholder="rafi@example.com"
+                    required
+                    autocomplete="email"
+                  />
+                </div>
+
+                <button id="book-submit-btn" class="btn btn-primary" type="submit">
+                  Reserve Seat
+                </button>
+              </form>
+
+              <div id="book-feedback" class="feedback hidden" role="status"></div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <h2>Check Booking</h2>
+                <span class="endpoint-tag">GET /bookings/:id</span>
+              </div>
+              <p class="card-desc">
+                Look up any booking ID to check its status and generated ticket code.
+              </p>
+
+              <form id="lookup-form" class="lookup-row" novalidate>
+                <input
+                  id="lookup-id-input"
+                  type="number"
+                  min="1"
+                  placeholder="Booking ID (e.g. 1)"
+                  required
+                />
+                <button class="btn btn-secondary" type="submit">Check</button>
+              </form>
+              <div id="lookup-feedback" class="feedback hidden" role="status"></div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <h2>Concurrency Stress Demo</h2>
+                <span class="badge badge-neutral">Live Test</span>
+              </div>
+              <p class="card-desc">
+                Fire 20 simultaneous booking requests from the browser to verify seat locking and instant API response.
+              </p>
+              <button id="burst-btn" class="btn btn-outline" type="button">
+                Send 20 Concurrent Bookings
+              </button>
+              <div id="burst-result" class="burst-result hidden"></div>
+            </section>
+          </div>
+
+          <!-- Right: Active Ticket Pass + Roster -->
+          <div class="stack">
+            <section class="card ticket-card" id="ticket-panel">
+              <div class="card-header">
+                <h2>Ticket Status</h2>
+                <span id="polling-indicator" class="polling-pill hidden">
+                  <span class="spinner"></span>
+                  Polling…
+                </span>
+              </div>
+
+              <div id="ticket-empty" class="empty-state">
+                Reserve a seat or select a booking below to watch its ticket generate live (~3s).
+              </div>
+
+              <div id="ticket-details" class="ticket-details hidden">
+                <div class="ticket-top">
+                  <div>
+                    <div class="ticket-meta-label">Booking ID</div>
+                    <div class="ticket-id" id="ticket-booking-id">#-</div>
+                  </div>
+                  <div class="ticket-top-actions">
+                    <span id="ticket-status-badge" class="status-badge status-pending">
+                      pending
+                    </span>
+                    <button
+                      id="remove-booking-btn"
+                      class="btn btn-danger-ghost btn-sm"
+                      type="button"
+                      title="Remove booking"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+
+                <div class="ticket-info-grid">
+                  <div>
+                    <div class="ticket-meta-label">Attendee</div>
+                    <div class="ticket-value" id="ticket-name">-</div>
+                  </div>
+                  <div>
+                    <div class="ticket-meta-label">Email</div>
+                    <div class="ticket-value" id="ticket-email">-</div>
+                  </div>
+                </div>
+
+                <div class="ticket-code-box" id="ticket-code-box">
+                  <div class="ticket-meta-label">Confirmation Ticket Code</div>
+                  <div class="ticket-code-row">
+                    <code id="ticket-code-value">Generating in worker…</code>
+                    <button
+                      id="copy-code-btn"
+                      class="btn btn-ghost btn-sm hidden"
+                      type="button"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <h2>Booked Attendees</h2>
+                <span class="badge badge-neutral" id="roster-count">0</span>
+              </div>
+
+              <div id="roster-empty" class="empty-state">
+                No seats booked yet. Be the first to reserve a seat.
+              </div>
+
+              <ul id="roster-list" class="roster-list"></ul>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+node_modules/
+dist/
+tickets/
+*.log
+.DS_Store
+config.bat
